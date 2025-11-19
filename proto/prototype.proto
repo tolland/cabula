@@ -1,0 +1,45 @@
+syntax = "proto3";
+
+package cabula.prototype;
+
+// Simple service for testing gRPC
+service DirectorService {
+  // Simple ping/pong
+  rpc Ping(PingRequest) returns (PingResponse);
+
+  // Stream of heartbeat messages
+  rpc StreamHeartbeat(HeartbeatRequest) returns (stream HeartbeatMessage);
+
+  // Get Director status
+  rpc GetStatus(StatusRequest) returns (StatusResponse);
+}
+
+message PingRequest {
+  string message = 1;
+}
+
+message PingResponse {
+  string message = 1;
+  int64 timestamp = 2;
+}
+
+message HeartbeatRequest {
+  int32 interval_seconds = 1;  // How often to send heartbeat
+}
+
+message HeartbeatMessage {
+  int64 timestamp = 1;
+  string status = 2;
+  int32 active_jobs = 3;
+  int32 queued_jobs = 4;
+}
+
+message StatusRequest {}
+
+message StatusResponse {
+  string version = 1;
+  int64 uptime_seconds = 2;
+  string status = 3;
+  int32 active_jobs = 4;
+  int32 total_jobs = 5;
+}

@@ -1,0 +1,37 @@
+version: '3.8'
+
+services:
+  # Director daemon
+  director:
+    build: .
+    container_name: cabula-director
+    command: python -m cabula.director.prototype_server --port 9101
+    ports:
+      - "9101:9101"
+    environment:
+      - PYTHONUNBUFFERED=1
+    networks:
+      - cabula-net
+    healthcheck:
+      test: ["CMD", "python", "-c", "import grpc; ch = grpc.insecure_channel('localhost:9101'); ch.close()"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  # Console client (for testing)
+  console:
+    build: .
+    container_name: cabula-console
+    command: python -m cabula.console.prototype_client --director director:9101 interactive
+    depends_on:
+      - director
+    environment:
+      - PYTHONUNBUFFERED=1
+    networks:
+      - cabula-net
+    stdin_open: true
+    tty: true
+
+networks:
+  cabula-net:
+    driver: bridge
