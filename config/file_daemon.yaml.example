@@ -1,0 +1,154 @@
+# Cabula File Daemon (Client) Configuration Example
+# Copy this file to file_daemon.yaml and customize for your environment
+
+client:
+  name: localhost
+  bind_address: "0.0.0.0"
+  port: 9102
+
+  # Director connection
+  director:
+    address: localhost
+    port: 9101
+
+  # Performance tuning
+  performance:
+    max_concurrent_uploads: 10
+    max_concurrent_downloads: 10
+    chunk_size: 1048576  # 1MB (fixed-size chunking)
+    bandwidth_limit_mbps: 0  # 0 = unlimited, set to limit bandwidth
+    io_buffer_size: 8388608  # 8MB
+    read_threads: 2
+
+  # Chunking strategy
+  chunking:
+    method: fixed  # Options: fixed, cdc (content-defined chunking)
+    # For fixed-size chunking
+    fixed_size: 1048576  # 1MB
+    # For CDC (Phase 3)
+    # min_size: 262144  # 256KB
+    # avg_size: 1048576  # 1MB
+    # max_size: 4194304  # 4MB
+
+  # Snapshots (optional - for consistent backups)
+  snapshots:
+    enabled: false
+    # For Linux LVM
+    # type: lvm
+    # lvm:
+    #   snapshot_size: 1G
+    #   mount_base: /mnt/backup-snapshots
+    # For Windows VSS
+    # type: vss
+    # For Btrfs
+    # type: btrfs
+    # For ZFS
+    # type: zfs
+
+  # State cache (tracks file changes between backups)
+  state_cache:
+    enabled: true
+    path: /var/lib/cabula/state.db
+    ttl_days: 90  # Clean up old entries after 90 days
+
+  # Security (optional - disable for development)
+  tls:
+    enabled: false
+    # cert_file: /etc/cabula/client-cert.pem
+    # key_file: /etc/cabula/client-key.pem
+    # ca_file: /etc/cabula/ca-cert.pem
+
+  # Logging
+  logging:
+    level: INFO
+    format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+    file: /var/log/cabula/file-daemon.log
+    max_size_mb: 100
+    backup_count: 5
+    console: true
+
+# File sets (can also be defined centrally in Director)
+file_sets:
+  - name: system-files
+    include:
+      - /etc
+      - /home
+      - /root
+      - /var/www
+    exclude:
+      - "*.tmp"
+      - "*.cache"
+      - "*.swp"
+      - "*.log"
+      - /home/*/.cache
+      - /home/*/Downloads
+      - /home/*/.local/share/Trash
+      - /var/www/*/cache
+      - /var/www/*/logs
+
+  - name: user-documents
+    include:
+      - /home/*/Documents
+      - /home/*/Pictures
+      - /home/*/Videos
+    exclude:
+      - "*.iso"
+      - "*.dmg"
+      - "Thumbs.db"
+      - ".DS_Store"
+
+  - name: database-files
+    include:
+      - /var/lib/postgresql
+      - /var/lib/mysql
+    exclude:
+      - "*.pid"
+      - "*.sock"
+      - "*.tmp"
+
+# Platform-specific settings
+platform:
+  # Linux specific
+  linux:
+    preserve_acls: true
+    preserve_xattrs: true
+    preserve_selinux: false
+
+  # Windows specific
+  windows:
+    preserve_acls: true
+    use_vss: true
+    vss_timeout: 300  # seconds
+
+  # macOS specific
+  macos:
+    preserve_acls: true
+    preserve_xattrs: true
+    preserve_resource_forks: true
+
+# Pre/post backup scripts (optional)
+scripts:
+  # Run before backup starts
+  pre_backup:
+    enabled: false
+    # script: /etc/cabula/scripts/pre-backup.sh
+    # timeout: 300
+    # abort_on_error: false
+
+  # Run after backup completes
+  post_backup:
+    enabled: false
+    # script: /etc/cabula/scripts/post-backup.sh
+    # timeout: 300
+
+  # Run on backup failure
+  on_failure:
+    enabled: false
+    # script: /etc/cabula/scripts/on-failure.sh
+    # timeout: 60
+
+# Monitoring
+monitoring:
+  enabled: true
+  metrics_port: 9092
+  health_check_port: 9093

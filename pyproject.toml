@@ -1,0 +1,186 @@
+[build-system]
+requires = ["setuptools>=65.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cabula"
+version = "0.1.0"
+description = "Modern backup system with deduplication and cloud storage support"
+readme = "README.md"
+requires-python = ">=3.11"
+license = {text = "MIT"}
+authors = [
+    {name = "Cabula Team", email = "team@cabula.dev"}
+]
+keywords = ["backup", "deduplication", "cloud", "storage", "bacula"]
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Intended Audience :: System Administrators",
+    "Topic :: System :: Archiving :: Backup",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+]
+
+dependencies = [
+    # Core
+    "grpcio>=1.60.0",
+    "grpcio-tools>=1.60.0",
+    "grpcio-reflection>=1.60.0",
+    "protobuf>=4.25.0",
+
+    # Database
+    "sqlalchemy>=2.0.0",
+    "alembic>=1.13.0",
+    "aiosqlite>=0.19.0",
+    "asyncpg>=0.29.0",
+
+    # Async I/O
+    "aiofiles>=23.2.0",
+    "aiostream>=0.5.2",
+
+    # Configuration
+    "pydantic>=2.5.0",
+    "pydantic-settings>=2.1.0",
+    "pyyaml>=6.0",
+
+    # CLI
+    "typer>=0.9.0",
+    "rich>=13.7.0",
+    "prompt-toolkit>=3.0.43",
+
+    # Hashing and Compression
+    "zstandard>=0.22.0",
+
+    # Cloud Storage (optional - installed with extras)
+    # "boto3>=1.34.0",
+    # "azure-storage-blob>=12.19.0",
+    # "google-cloud-storage>=2.14.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.4.0",
+    "pytest-asyncio>=0.23.0",
+    "pytest-cov>=4.1.0",
+    "black>=23.12.0",
+    "ruff>=0.1.0",
+    "mypy>=1.8.0",
+    "types-PyYAML>=6.0.0",
+    "types-aiofiles>=23.2.0",
+]
+
+aws = [
+    "boto3>=1.34.0",
+    "aioboto3>=12.3.0",
+]
+
+azure = [
+    "azure-storage-blob>=12.19.0",
+]
+
+gcp = [
+    "google-cloud-storage>=2.14.0",
+]
+
+cloud = [
+    "boto3>=1.34.0",
+    "aioboto3>=12.3.0",
+    "azure-storage-blob>=12.19.0",
+    "google-cloud-storage>=2.14.0",
+]
+
+fastcdc = [
+    "fastcdc>=1.0.0",
+]
+
+all = [
+    "cabula[dev,cloud,fastcdc]",
+]
+
+[project.scripts]
+cabula-director = "cabula.director.main:main"
+cabula-storage = "cabula.storage.main:main"
+cabula-file = "cabula.file_daemon.main:main"
+cabula-console = "cabula.console.main:main"
+
+[project.urls]
+Homepage = "https://github.com/yourusername/cabula"
+Documentation = "https://cabula.readthedocs.io"
+Repository = "https://github.com/yourusername/cabula"
+Issues = "https://github.com/yourusername/cabula/issues"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["cabula*"]
+exclude = ["tests*", "docs*"]
+
+[tool.black]
+line-length = 100
+target-version = ['py311']
+include = '\.pyi?$'
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+    "I",   # isort
+    "B",   # flake8-bugbear
+    "C4",  # flake8-comprehensions
+    "UP",  # pyupgrade
+]
+ignore = [
+    "E501",  # line too long (handled by black)
+    "B008",  # do not perform function calls in argument defaults
+]
+
+[tool.mypy]
+python_version = "3.11"
+warn_return_any = true
+warn_unused_configs = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+check_untyped_defs = true
+no_implicit_optional = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+warn_no_return = true
+strict_equality = true
+
+[[tool.mypy.overrides]]
+module = [
+    "grpc.*",
+    "google.protobuf.*",
+    "fastcdc.*",
+]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+minversion = "7.0"
+addopts = "-ra -q --strict-markers --cov=cabula --cov-report=term-missing"
+testpaths = ["tests"]
+asyncio_mode = "auto"
+python_files = ["test_*.py", "*_test.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+
+[tool.coverage.run]
+source = ["cabula"]
+omit = [
+    "*/tests/*",
+    "*/proto/*",
+]
+
+[tool.coverage.report]
+exclude_lines = [
+    "pragma: no cover",
+    "def __repr__",
+    "raise AssertionError",
+    "raise NotImplementedError",
+    "if __name__ == .__main__.:",
+    "if TYPE_CHECKING:",
+    "@abstractmethod",
+]

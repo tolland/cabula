@@ -1,0 +1,104 @@
+# Cabula Storage Daemon Configuration Example
+# Copy this file to storage.yaml and customize for your environment
+
+storage:
+  name: local-storage
+  bind_address: "0.0.0.0"
+  port: 9103
+
+  # Performance tuning
+  performance:
+    max_concurrent_uploads: 50
+    max_concurrent_downloads: 100
+    chunk_buffer_size: 8388608  # 8MB
+    io_threads: 4
+
+  # Compression
+  compression:
+    default: zstd  # Options: none, zstd, lz4, gzip
+    level: 3  # Compression level (1-22 for zstd)
+    auto_detect: true  # Skip compressing already-compressed data
+    min_size: 4096  # Don't compress chunks smaller than 4KB
+
+  # Cache (optional)
+  cache:
+    enabled: false  # Enable for better read performance
+    max_size_gb: 10
+    eviction_policy: lru  # Least Recently Used
+    ttl_hours: 24
+
+  # Security (optional - disable for development)
+  tls:
+    enabled: false
+    # cert_file: /etc/cabula/storage-cert.pem
+    # key_file: /etc/cabula/storage-key.pem
+    # ca_file: /etc/cabula/ca-cert.pem
+
+  # Logging
+  logging:
+    level: INFO
+    format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+    file: /var/log/cabula/storage.log
+    max_size_mb: 100
+    backup_count: 5
+    console: true
+
+  # Verification
+  verification:
+    enabled: true
+    schedule: "0 4 * * SAT"  # 4 AM every Saturday
+    sample_rate: 0.1  # Verify 10% of chunks
+
+# Storage pools
+pools:
+  - name: local-pool
+    type: filesystem
+    enabled: true
+    config:
+      path: /backup/local-pool
+      permissions: "0600"
+      sync_on_write: false  # fsync after each write (slower but safer)
+      use_direct_io: false  # Direct I/O (bypass page cache)
+
+  # Example S3 pool
+  # - name: s3-pool
+  #   type: s3
+  #   enabled: true
+  #   config:
+  #     bucket: my-cabula-backups
+  #     region: us-west-2
+  #     storage_class: STANDARD_IA  # Options: STANDARD, STANDARD_IA, GLACIER
+  #     encryption: AES256  # Server-side encryption
+  #     multipart_threshold: 104857600  # 100MB
+  #     multipart_chunksize: 8388608  # 8MB
+  #     # Credentials from environment or IAM role
+  #     # access_key_id: ${AWS_ACCESS_KEY_ID}
+  #     # secret_access_key: ${AWS_SECRET_ACCESS_KEY}
+
+  # Example Azure Blob Storage pool
+  # - name: azure-pool
+  #   type: azure
+  #   enabled: true
+  #   config:
+  #     account_name: mycabulaaccount
+  #     container: backups
+  #     tier: Cool  # Options: Hot, Cool, Archive
+  #     # Connection string or SAS token from environment
+  #     # connection_string: ${AZURE_STORAGE_CONNECTION_STRING}
+
+  # Example Google Cloud Storage pool
+  # - name: gcs-pool
+  #   type: gcs
+  #   enabled: true
+  #   config:
+  #     bucket: cabula-backups
+  #     project: my-project
+  #     storage_class: NEARLINE  # Options: STANDARD, NEARLINE, COLDLINE, ARCHIVE
+  #     # Service account credentials from environment
+  #     # credentials_file: /etc/cabula/gcs-credentials.json
+
+# Monitoring
+monitoring:
+  enabled: true
+  metrics_port: 9090  # Prometheus metrics endpoint
+  health_check_port: 9091

@@ -1,0 +1,100 @@
+# Cabula Console Configuration Example
+# Copy this file to ~/.cabula/console.yaml or /etc/cabula/console.yaml
+
+console:
+  # Director connection
+  director:
+    address: localhost
+    port: 9101
+    timeout: 30  # Connection timeout in seconds
+
+  # Security (optional - disable for development)
+  tls:
+    enabled: false
+    # cert_file: ~/.cabula/console-cert.pem
+    # key_file: ~/.cabula/console-key.pem
+    # ca_file: ~/.cabula/ca-cert.pem
+
+  # Authentication
+  auth:
+    method: none  # Options: none, token, certificate
+    # For token-based auth
+    # token: ${CABULA_TOKEN}  # Use environment variable
+
+  # Output preferences
+  output:
+    format: table  # Options: table, json, yaml, csv
+    color: true  # Enable colored output
+    paging: auto  # Options: auto, always, never
+    timestamp_format: "%Y-%m-%d %H:%M:%S"
+    human_readable_sizes: true  # Show 1.5GB instead of 1610612736
+
+  # Table formatting
+  table:
+    max_width: 0  # 0 = auto-detect terminal width
+    style: rounded  # Options: ascii, simple, rounded, double
+    show_header: true
+    show_lines: true
+
+  # Interactive mode
+  interactive:
+    enabled: true
+    history_file: ~/.cabula/history
+    history_size: 1000
+    auto_complete: true
+    syntax_highlight: true
+    vi_mode: false  # Use vi-style key bindings
+    prompt: "*> "  # Command prompt
+    multiline: true  # Allow multi-line commands
+
+  # Logging (for console itself)
+  logging:
+    level: WARNING  # Only log warnings and errors by default
+    file: ~/.cabula/console.log
+    max_size_mb: 10
+    backup_count: 3
+
+  # Aliases (command shortcuts)
+  aliases:
+    ls: "job list"
+    ll: "job list --verbose"
+    st: "status system"
+    run: "job run"
+
+  # Default command options
+  defaults:
+    job_list_limit: 20
+    follow_job_updates: true
+    wait_for_job_completion: false
+
+# Profiles (different Director connections)
+profiles:
+  - name: production
+    director:
+      address: prod-director.example.com
+      port: 9101
+    tls:
+      enabled: true
+      cert_file: ~/.cabula/prod-cert.pem
+      key_file: ~/.cabula/prod-key.pem
+      ca_file: ~/.cabula/prod-ca.pem
+
+  - name: staging
+    director:
+      address: staging-director.example.com
+      port: 9101
+    tls:
+      enabled: true
+      cert_file: ~/.cabula/staging-cert.pem
+      key_file: ~/.cabula/staging-key.pem
+      ca_file: ~/.cabula/staging-ca.pem
+
+  - name: local
+    director:
+      address: localhost
+      port: 9101
+    tls:
+      enabled: false
+
+# Active profile (can be overridden with --profile flag)
+active_profile: local

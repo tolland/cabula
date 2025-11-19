@@ -1,0 +1,154 @@
+# Cabula Director Configuration Example
+# Copy this file to director.yaml and customize for your environment
+
+director:
+  name: main-director
+  bind_address: "0.0.0.0"
+  port: 9101
+
+  # Database configuration
+  database:
+    # Options: sqlite, postgresql
+    type: sqlite
+    # For SQLite
+    path: /var/lib/cabula/catalog.db
+
+    # For PostgreSQL (uncomment and configure)
+    # type: postgresql
+    # host: localhost
+    # port: 5432
+    # database: cabula
+    # username: cabula
+    # password: ${DB_PASSWORD}  # Use environment variables for secrets
+    # pool_size: 20
+    # max_overflow: 10
+
+  # Performance tuning
+  performance:
+    max_concurrent_jobs: 10
+    job_timeout_hours: 24
+    catalog_sync_interval_seconds: 60
+
+  # Security (optional - disable for development)
+  tls:
+    enabled: false
+    # cert_file: /etc/cabula/director-cert.pem
+    # key_file: /etc/cabula/director-key.pem
+    # ca_file: /etc/cabula/ca-cert.pem
+
+  # Logging
+  logging:
+    level: INFO  # DEBUG, INFO, WARNING, ERROR, CRITICAL
+    format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+    file: /var/log/cabula/director.log
+    max_size_mb: 100
+    backup_count: 5
+    console: true  # Also log to console
+
+  # Garbage collection
+  gc:
+    enabled: true
+    schedule: "0 3 * * SUN"  # Cron format: 3 AM every Sunday
+    grace_period_days: 7
+    dry_run: false
+
+# Storage daemons
+storage_daemons:
+  - name: local-storage
+    address: localhost
+    port: 9103
+    enabled: true
+
+  # Example cloud storage daemon
+  # - name: cloud-storage
+  #   address: storage.example.com
+  #   port: 9103
+  #   enabled: true
+
+# Clients (File Daemons)
+clients:
+  - name: localhost
+    address: localhost
+    port: 9102
+    enabled: true
+
+  # Example remote client
+  # - name: web-server-1
+  #   address: web1.example.com
+  #   port: 9102
+  #   enabled: true
+
+# File sets - define what to backup
+file_sets:
+  - name: system-files
+    include:
+      - /etc
+      - /home
+      - /root
+    exclude:
+      - "*.tmp"
+      - "*.cache"
+      - "*.swp"
+      - "*.log"
+      - /home/*/.cache
+      - /home/*/Downloads
+      - /home/*/.local/share/Trash
+
+  - name: user-data
+    include:
+      - /home/*/Documents
+      - /home/*/Pictures
+      - /home/*/Videos
+    exclude:
+      - "*.iso"
+      - "*.dmg"
+
+# Schedules - when to run backups
+schedules:
+  - name: daily-system-backup
+    client: localhost
+    fileset: system-files
+    pool: local-pool
+    enabled: true
+    runs:
+      - level: full
+        schedule: "0 2 * * SUN"  # 2 AM every Sunday
+      - level: incremental
+        schedule: "0 2 * * MON-SAT"  # 2 AM Monday-Saturday
+    retention:
+      keep_full: 4  # Keep 4 full backups
+      keep_incremental_days: 30  # Keep incrementals for 30 days
+      min_volumes: 1  # Always keep at least 1 backup
+
+# Storage pools - where to store backups
+storage_pools:
+  - name: local-pool
+    storage_daemon: local-storage
+    type: filesystem
+    config:
+      path: /backup/local-pool
+    enabled: true
+
+  # Example S3 pool
+  # - name: s3-pool
+  #   storage_daemon: cloud-storage
+  #   type: s3
+  #   config:
+  #     bucket: my-backups
+  #     region: us-west-2
+  #     storage_class: STANDARD_IA
+  #   enabled: true
+
+# Retention policies
+retention_policies:
+  - name: standard-retention
+    keep_full: 4
+    keep_incremental_days: 30
+    keep_differential_days: 60
+    min_volumes: 1
+
+  - name: long-term-retention
+    keep_full: 12
+    keep_incremental_days: 90
+    keep_differential_days: 180
+    min_volumes: 2

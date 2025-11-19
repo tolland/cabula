@@ -1,0 +1,519 @@
+syntax = "proto3";
+
+package cabula;
+
+// Common message types
+message Timestamp {
+  int64 seconds = 1;
+  int32 nanos = 2;
+}
+
+message Empty {}
+
+// ============================================================================
+// Director <-> Console Service
+// ============================================================================
+
+service ConsoleService {
+  // Job management
+  rpc SubmitBackupJob(BackupJobRequest) returns (JobResponse);
+  rpc SubmitRestoreJob(RestoreJobRequest) returns (JobResponse);
+  rpc GetJobStatus(JobStatusRequest) returns (JobStatus);
+  rpc ListJobs(ListJobsRequest) returns (stream JobInfo);
+  rpc CancelJob(CancelJobRequest) returns (JobResponse);
+
+  // Resource management
+  rpc ListClients(ListClientsRequest) returns (stream ClientInfo);
+  rpc ListStoragePools(ListStoragePoolsRequest) returns (stream StoragePoolInfo);
+
+  // File browsing for restore
+  rpc BrowseBackup(BrowseRequest) returns (stream FileEntry);
+  rpc SearchFiles(SearchRequest) returns (stream FileEntry);
+
+  // Status and monitoring
+  rpc GetDirectorStatus(StatusRequest) returns (DirectorStatus);
+  rpc StreamJobUpdates(JobUpdateRequest) returns (stream JobUpdate);
+}
+
+// Backup job request
+message BackupJobRequest {
+  string client_name = 1;
+  string fileset_name = 2;
+  string pool_name = 3;
+  BackupLevel level = 4;
+  bool wait_for_completion = 5;
+}
+
+// Restore job request
+message RestoreJobRequest {
+  string client_name = 1;
+  int64 backup_id = 2;
+  repeated string file_patterns = 3;
+  string target_client = 4;
+  string target_path = 5;
+  bool overwrite = 6;
+}
+
+// Job response
+message JobResponse {
+  bool success = 1;
+  int64 job_id = 2;
+  string message = 3;
+  string error = 4;
+}
+
+// Job status request
+message JobStatusRequest {
+  int64 job_id = 1;
+}
+
+// Job status
+message JobStatus {
+  int64 job_id = 1;
+  string client_name = 2;
+  BackupLevel level = 3;
+  JobState state = 4;
+  Timestamp schedule_time = 5;
+  Timestamp start_time = 6;
+  Timestamp end_time = 7;
+  JobStats stats = 8;
+  string error_message = 9;
+}
+
+// Job statistics
+message JobStats {
+  int64 files_examined = 1;
+  int64 files_backed_up = 2;
+  int64 bytes_examined = 3;
+  int64 bytes_transferred = 4;
+  int64 bytes_saved = 5;
+  int64 chunks_total = 6;
+  int64 chunks_needed = 7;
+  int32 errors = 8;
+}
+
+// List jobs request
+message ListJobsRequest {
+  string client_name = 1;
+  JobState status = 2;
+  int32 limit = 3;
+  Timestamp since = 4;
+}
+
+// Job info (for listing)
+message JobInfo {
+  int64 id = 1;
+  string client_name = 2;
+  BackupLevel level = 3;
+  JobState state = 4;
+  Timestamp start_time = 5;
+  int64 files_count = 6;
+  int64 bytes = 7;
+}
+
+// Cancel job request
+message CancelJobRequest {
+  int64 job_id = 1;
+}
+
+// List clients request
+message ListClientsRequest {
+  bool show_offline = 1;
+}
+
+// Client info
+message ClientInfo {
+  int64 id = 1;
+  string name = 2;
+  string address = 3;
+  int32 port = 4;
+  bool enabled = 5;
+  bool online = 6;
+  Timestamp last_seen = 7;
+  int64 total_backups = 8;
+  Timestamp last_backup = 9;
+}
+
+// List storage pools request
+message ListStoragePoolsRequest {
+  bool show_disabled = 1;
+}
+
+// Storage pool info
+message StoragePoolInfo {
+  int64 id = 1;
+  string name = 2;
+  string storage_daemon_name = 3;
+  StorageType type = 4;
+  int64 total_bytes = 5;
+  int64 used_bytes = 6;
+  int64 chunk_count = 7;
+  bool enabled = 8;
+}
+
+// Browse backup request
+message BrowseRequest {
+  int64 backup_id = 1;
+  string path = 2;
+}
+
+// File entry (for browsing)
+message FileEntry {
+  string path = 1;
+  string filename = 2;
+  int64 size = 3;
+  Timestamp mtime = 4;
+  FileType file_type = 5;
+  int32 mode = 6;
+  int32 uid = 7;
+  int32 gid = 8;
+}
+
+// Search files request
+message SearchRequest {
+  string pattern = 1;
+  string client_name = 2;
+  Timestamp since = 3;
+}
+
+// Status request
+message StatusRequest {}
+
+// Director status
+message DirectorStatus {
+  string version = 1;
+  Timestamp start_time = 2;
+  int32 active_jobs = 3;
+  int32 queued_jobs = 4;
+  int32 total_clients = 5;
+  int32 online_clients = 6;
+  int32 total_storage_pools = 7;
+  int64 total_bytes_stored = 8;
+}
+
+// Job update request
+message JobUpdateRequest {
+  int64 job_id = 1;
+}
+
+// Job update (streaming)
+message JobUpdate {
+  int64 job_id = 1;
+  JobState state = 2;
+  JobStats stats = 3;
+  string message = 4;
+}
+
+// ============================================================================
+// Director <-> File Daemon Service
+// ============================================================================
+
+service FileService {
+  // Backup operations
+  rpc StartBackup(BackupRequest) returns (BackupResponse);
+  rpc GetFileList(FileListRequest) returns (stream FileMetadata);
+  rpc AbortBackup(AbortBackupRequest) returns (AbortBackupResponse);
+
+  // Restore operations
+  rpc StartRestore(RestoreRequest) returns (RestoreResponse);
+  rpc GetRestoreStatus(RestoreStatusRequest) returns (stream RestoreUpdate);
+
+  // Health
+  rpc Ping(PingRequest) returns (PingResponse);
+  rpc GetSystemInfo(SystemInfoRequest) returns (SystemInfo);
+}
+
+// Backup request
+message BackupRequest {
+  int64 job_id = 1;
+  FileSet fileset = 2;
+  BackupLevel level = 3;
+  string storage_daemon_address = 4;
+}
+
+// File set definition
+message FileSet {
+  repeated string include_patterns = 1;
+  repeated string exclude_patterns = 2;
+  bool verify_with_hash = 3;
+}
+
+// Backup response
+message BackupResponse {
+  bool success = 1;
+  string message = 2;
+  string error = 3;
+}
+
+// File list request
+message FileListRequest {
+  int64 job_id = 1;
+}
+
+// File metadata
+message FileMetadata {
+  string path = 1;
+  string filename = 2;
+  int64 size = 3;
+  Timestamp mtime = 4;
+  Timestamp atime = 5;
+  int32 mode = 6;
+  int32 uid = 7;
+  int32 gid = 8;
+  FileType file_type = 9;
+  string checksum = 10;
+  repeated string chunk_hashes = 11;
+}
+
+// Abort backup request
+message AbortBackupRequest {
+  int64 job_id = 1;
+}
+
+// Abort backup response
+message AbortBackupResponse {
+  bool success = 1;
+}
+
+// Restore request
+message RestoreRequest {
+  int64 job_id = 1;
+  repeated FileInfo files = 2;
+  string target_path = 3;
+  bool overwrite = 4;
+  string storage_daemon_address = 5;
+}
+
+// File info for restore
+message FileInfo {
+  string path = 1;
+  repeated string chunk_hashes = 2;
+  FileMetadata metadata = 3;
+}
+
+// Restore response
+message RestoreResponse {
+  bool success = 1;
+  string message = 2;
+}
+
+// Restore status request
+message RestoreStatusRequest {
+  int64 job_id = 1;
+}
+
+// Restore update (streaming)
+message RestoreUpdate {
+  int64 job_id = 1;
+  int64 files_restored = 2;
+  int64 bytes_restored = 3;
+  string current_file = 4;
+  bool completed = 5;
+  string error = 6;
+}
+
+// Ping request
+message PingRequest {}
+
+// Ping response
+message PingResponse {
+  string version = 1;
+  bool healthy = 2;
+}
+
+// System info request
+message SystemInfoRequest {}
+
+// System info
+message SystemInfo {
+  string hostname = 1;
+  string platform = 2;
+  string version = 3;
+  int64 total_disk_space = 4;
+  int64 free_disk_space = 5;
+}
+
+// ============================================================================
+// File Daemon <-> Storage Daemon Service (Chunk Transfer)
+// ============================================================================
+
+service ChunkTransferService {
+  // Upload chunks
+  rpc UploadChunks(stream ChunkUpload) returns (stream ChunkUploadResponse);
+
+  // Download chunks
+  rpc DownloadChunks(stream ChunkDownloadRequest) returns (stream ChunkDownload);
+}
+
+// Chunk upload
+message ChunkUpload {
+  string chunk_hash = 1;
+  bytes data = 2;
+  int64 offset = 3;
+  int64 total_size = 4;
+  CompressionType compression = 5;
+}
+
+// Chunk upload response
+message ChunkUploadResponse {
+  string chunk_hash = 1;
+  bool success = 2;
+  bool already_existed = 3;
+  string error = 4;
+}
+
+// Chunk download request
+message ChunkDownloadRequest {
+  string chunk_hash = 1;
+}
+
+// Chunk download
+message ChunkDownload {
+  string chunk_hash = 1;
+  bytes data = 2;
+  int64 offset = 3;
+  int64 total_size = 4;
+  bool success = 5;
+  string error = 6;
+}
+
+// ============================================================================
+// Director <-> Storage Daemon Service
+// ============================================================================
+
+service StorageService {
+  // Chunk management
+  rpc CheckChunkExists(ChunkExistsRequest) returns (ChunkExistsResponse);
+  rpc BatchCheckChunks(BatchChunkExistsRequest) returns (BatchChunkExistsResponse);
+  rpc DeleteChunks(DeleteChunksRequest) returns (DeleteChunksResponse);
+
+  // Pool management
+  rpc GetPoolStatus(PoolStatusRequest) returns (PoolStatus);
+  rpc ListPools(ListPoolsRequest) returns (stream PoolInfo);
+
+  // Verification
+  rpc VerifyChunks(VerifyChunksRequest) returns (stream VerifyResult);
+
+  // Health
+  rpc Ping(PingRequest) returns (PingResponse);
+}
+
+// Check chunk exists request
+message ChunkExistsRequest {
+  string chunk_hash = 1;
+}
+
+// Check chunk exists response
+message ChunkExistsResponse {
+  bool exists = 1;
+}
+
+// Batch check chunks request
+message BatchChunkExistsRequest {
+  repeated string chunk_hashes = 1;
+}
+
+// Batch check chunks response
+message BatchChunkExistsResponse {
+  map<string, bool> exists_map = 1;
+}
+
+// Delete chunks request
+message DeleteChunksRequest {
+  repeated string chunk_hashes = 1;
+}
+
+// Delete chunks response
+message DeleteChunksResponse {
+  int32 deleted_count = 1;
+  repeated string failed_hashes = 2;
+}
+
+// Pool status request
+message PoolStatusRequest {
+  string pool_name = 1;
+}
+
+// Pool status
+message PoolStatus {
+  string name = 1;
+  StorageType type = 2;
+  int64 total_bytes = 3;
+  int64 used_bytes = 4;
+  int64 free_bytes = 5;
+  int64 chunk_count = 6;
+  bool healthy = 7;
+}
+
+// List pools request
+message ListPoolsRequest {}
+
+// Pool info
+message PoolInfo {
+  string name = 1;
+  StorageType type = 2;
+  int64 used_bytes = 3;
+  int64 chunk_count = 4;
+}
+
+// Verify chunks request
+message VerifyChunksRequest {
+  repeated string chunk_hashes = 1;
+}
+
+// Verify result
+message VerifyResult {
+  string chunk_hash = 1;
+  bool valid = 2;
+  string error = 3;
+}
+
+// ============================================================================
+// Enumerations
+// ============================================================================
+
+enum BackupLevel {
+  BACKUP_LEVEL_UNSPECIFIED = 0;
+  FULL = 1;
+  INCREMENTAL = 2;
+  DIFFERENTIAL = 3;
+}
+
+enum JobState {
+  JOB_STATE_UNSPECIFIED = 0;
+  PENDING = 1;
+  INITIALIZING = 2;
+  SCANNING = 3;
+  HASHING = 4;
+  TRANSFERRING = 5;
+  CATALOGING = 6;
+  COMPLETED = 7;
+  FAILED = 8;
+  CANCELED = 9;
+}
+
+enum StorageType {
+  STORAGE_TYPE_UNSPECIFIED = 0;
+  FILESYSTEM = 1;
+  S3 = 2;
+  AZURE = 3;
+  GCS = 4;
+}
+
+enum FileType {
+  FILE_TYPE_UNSPECIFIED = 0;
+  FILE = 1;
+  DIRECTORY = 2;
+  SYMLINK = 3;
+  HARDLINK = 4;
+  DEVICE = 5;
+  FIFO = 6;
+}
+
+enum CompressionType {
+  COMPRESSION_TYPE_UNSPECIFIED = 0;
+  NONE = 1;
+  ZSTD = 2;
+  LZ4 = 3;
+  GZIP = 4;
+}
